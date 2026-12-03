@@ -798,7 +798,7 @@ new THREE.GLTFLoader().parse(buf.buffer,'',g=>{let m;g.scene.traverse(o=>{if(o.i
 $('go').onclick=()=>{gameMode='normal';SR=105;testMode=false;initA();show('start',0);init()};$('onego').onclick=()=>{gameMode='1v1';SR=34;zt=0;zi=0;zfrom=34;zto=34;zst=0;testMode=false;initA();show('start',0);init()};$('cfg_testgo').onclick=()=>{gameMode='normal';SR=105;zt=0;zi=0;zfrom=105;zto=105;zst=0;testMode=true;initA();show('cfg',0);show('start',0);show('pause',0);init()};
 
 // ---- Multiplayer online: salas por código de 6 dígitos (Cloudflare Durable Objects)
-let ONLINE_API=localStorage.getItem('arena_online_api')||'';
+let ONLINE_API=localStorage.getItem('arena_online_api')||'https://3v3-game.zkdev67.workers.dev';
 $('onlineApiUrl').value=ONLINE_API;
 let onlineSocket=null,onlineRoomCode='',onlineRole='',onlineMode='br_duo',onlineToken='',onlineReady=false,onlinePlayers=[];
 const onlineStatus=(m)=>{const el=$('onlineStatus');if(el)el.textContent=m};
