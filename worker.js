@@ -50,4 +50,3 @@ export class GameRoom {
  async onDisconnect(token){const room=await this.load();if(!room)return;const p=room.players.find(x=>x.token===token);if(p){p.ready=false;await this.state.storage.put('room',room);this.broadcastState()}}
  async alarm(){for(const s of this.sessions.values()){try{s.ws.close(1000,'Sala expirada')}catch{}}this.sessions.clear();await this.state.storage.delete('room');this.data=null}
 }
-function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8'}})}
