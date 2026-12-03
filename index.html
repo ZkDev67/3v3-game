@@ -510,8 +510,8 @@ function build(c,p){const q=plan(c,p);if(!q.ok)return false;if(c.wood<5){if(c.is
   const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color:0xd9a441,side:THREE.DoubleSide}));
   m.position.set(q.x,q.y+CS/2,q.z);m.rotation.y=Math.atan2(q.dx,q.dz);S.add(m);m.updateMatrixWorld(true);const rampBox=new THREE.Box3().setFromObject(m);
   const r={x:q.x,z:q.z,y:q.y,dx:q.dx,dz:q.dz};o={m,hp:120,kind:'ramp',rr:r,box:rampBox};m.userData.o=o;ramps.push(r);rayMeshes.push(m);solids.push(o)}
- else o=addSolid(q.x,q.y,q.z,q.w,q.h,q.d,p?0x6f8cff:0xc7a46a,120,p?'floor':'wall');o.key=q.key;o.cb=q.cb;o.team=c.team;bpcs.push(o);SUP.add(o);o.m.scale.setScalar(.3);pops.push(o.m);return true}
-function destroy(o){S.remove(o.m);occ.delete(o.key);const i=solids.indexOf(o);if(i>=0)solids.splice(i,1);const j=rayMeshes.indexOf(o.m);if(j>=0)rayMeshes.splice(j,1);if(o.kind=='floor')floors.splice(floors.indexOf(o),1);if(o.rr)ramps.splice(ramps.indexOf(o.rr),1);const bi=bpcs.indexOf(o);if(bi>=0){bpcs.splice(bi,1);cqS.copy(o.m.position);recheck()}if(o.kind=='tree'){const tp=o.m.position.clone();setTimeout(()=>addTree(tp.x,tp.z),50000)}}
+ else o=addSolid(q.x,q.y,q.z,q.w,q.h,q.d,p?0x6f8cff:0xc7a46a,120,p?'floor':'wall');o.key=q.key;o.cb=q.cb;o.team=c.team;bpcs.push(o);SUP.add(o);o.m.scale.setScalar(.3);pops.push(o.m);if(onlineActive&&c===P)onlineSend('event',{kind:'build',p:p,x:c.pos.x,y:c.pos.y,z:c.pos.z,yaw:c.yaw,dir:c.dir});return true}
+function destroy(o,actor){if(onlineActive&&actor===P&&o&&o.key)onlineSend('event',{kind:'destroy',key:o.key});S.remove(o.m);occ.delete(o.key);const i=solids.indexOf(o);if(i>=0)solids.splice(i,1);const j=rayMeshes.indexOf(o.m);if(j>=0)rayMeshes.splice(j,1);if(o.kind=='floor')floors.splice(floors.indexOf(o),1);if(o.rr)ramps.splice(ramps.indexOf(o.rr),1);const bi=bpcs.indexOf(o);if(bi>=0){bpcs.splice(bi,1);cqS.copy(o.m.position);recheck()}if(o.kind=='tree'){const tp=o.m.position.clone();setTimeout(()=>addTree(tp.x,tp.z),50000)}}
 // Construcao da IA em etapas: primeiro cobertura lateral, depois rampa+piso para ganhar altura.
 function botBuild(c,kind='cover'){
  const a=c.ai;if(c.wood<5||a.bt>0)return false;
@@ -557,9 +557,9 @@ function shoot(c,o,d){const w=W[c.w];let best=w.rng,hitC=null,head=0,hitS=null;
  }
  for(const e of chars){if(!e.alive||e.team==c.team)continue;const b=e.pos;let t=raySph(o,d,new V3(b.x,b.y+1.75,b.z),.35),h=1;const t2=raySph(o,d,new V3(b.x,b.y+.9,b.z),.62);if(t2<t){t=t2;h=0}if(t<best){best=t;hitC=e;head=h}}
  const end=o.clone().addScaledVector(d,best);
- if(hitC){dmg(hitC,w.dmg*(head?1.8:1)*(c.isP?1:.3),c,head);if(c.isP)hm();if(w.melee)snd('thud',hitC.pos)}else if(hitS){if(w.melee)snd('thud',{x:end.x,z:end.z});{if(hitS.kind=='tree'){if(w.melee){hitS.hp-=5;c.wood=(c.wood||0)+5;if(c.isP){flAt(end,5);flAt({x:end.x,y:end.y+.7,z:end.z},5,'#e0a95a','+5 madeira')}}}else{const dd=w.melee?40:w.dmg*.8;hitS.hp-=dd;if(c.isP&&hitS.hp<1e8)flAt(end,dd)}}if(hitS.hp<=0)destroy(hitS)}
+ if(hitC){dmg(hitC,w.dmg*(head?1.8:1)*((c.isP||c.remote)?1:.3),c,head);if(c.isP)hm();if(w.melee)snd('thud',hitC.pos)}else if(hitS){if(w.melee)snd('thud',{x:end.x,z:end.z});{if(hitS.kind=='tree'){if(w.melee){hitS.hp-=5;c.wood=(c.wood||0)+5;if(c.isP){flAt(end,5);flAt({x:end.x,y:end.y+.7,z:end.z},5,'#e0a95a','+5 madeira')}}}else{const dd=w.melee?40:w.dmg*.8;hitS.hp-=dd;if(c.isP&&hitS.hp<1e8)flAt(end,dd)}}if(hitS.hp<=0)destroy(hitS,c)}
  return end}
-function fire(c,aim){const w=W[c.w];if(c.cd>0||c.rl>0||!c.alive)return;c.cd=w.rate;if(w.melee){c.pa^=1;c.pt=.42;c.gd=2.5}else{c.aim=1.3;c.rec=1;if(!c.isP)c.pitch=Math.asin(Math.max(-1,Math.min(1,aim.y)))}
+function fire(c,aim){const w=W[c.w];if(c.cd>0||c.rl>0||!c.alive)return;if(onlineActive&&c===P)onlineSend('event',{kind:'fire',w:c.w});c.cd=w.rate;if(w.melee){c.pa^=1;c.pt=.42;c.gd=2.5}else{c.aim=1.3;c.rec=1;if(!c.isP)c.pitch=Math.asin(Math.max(-1,Math.min(1,aim.y)))}
  if(w.melee){c.mq=.17;c.md=aim.clone();snd('swing',c.isP?null:c.pos);return}
  if(c.ammo[c.w]<=0){reload(c);return}c.ammo[c.w]--;snd(c.w?'sg':'ak',c.isP?null:c.pos);
  c.ab=1;c.body.rotation.y=-.6;c.g.position.copy(c.pos);c.g.rotation.y=c.yaw;poseGun(c);muzzleFlash(c);
@@ -569,7 +569,7 @@ function fire(c,aim){const w=W[c.w];if(c.cd>0||c.rl>0||!c.alive)return;c.cd=w.ra
 function reload(c){const wi=c.w,w=W[wi];if(w.melee||c.rl>0||c.ammo[wi]==w.mag)return;c.rw=wi;c.rl=w.rl*(c.isP?1:1.55);c.rlT=c.rl;c.rls=0}
 const kills=new Array(8).fill(0);
 function scoreHud(){$('sa').textContent='Sobreviventes '+kills[0];$('sb').style.display='none'}
-function dmg(e,n,by,head){if(!e.alive||e.inv>0||(testMode&&e.isP))return;e.hp-=n;if(by.isP&&!by.storm)fl(e,n,head,e.hp<=0);if(!by.storm){if(e.isP){snd('hurt');$('dmg').style.opacity=1;setTimeout(()=>$('dmg').style.opacity=0,120)}e.ai.lastHit=by;e.ai.hurt=1}
+function dmg(e,n,by,head){if(!e.alive||e.inv>0||(testMode&&e.isP))return;if(onlineActive&&e.remote&&by!==STM)onlineSend('event',{kind:'damage',amount:n});e.hp-=n;if(by.isP&&!by.storm)fl(e,n,head,e.hp<=0);if(!by.storm){if(e.isP){snd('hurt');$('dmg').style.opacity=1;setTimeout(()=>$('dmg').style.opacity=0,120)}e.ai.lastHit=by;e.ai.hurt=1}
  if(e.hp<=0){e.alive=0;e.g.visible=false;e.sh.visible=false;e.respawn=gameMode==="1v1"?0:(e.isP?3:4);const nm=x=>x.isP?'Sobrevivente':'Sobrevivente';let t;
   if(by.storm)t=nm(e)+' morreu na tempestade';else{kills[by.team]++;if(by.alive)by.hp=Math.min(100,by.hp+25);t=nm(by)+' eliminou '+nm(e);if(by.isP)snd('kill')}
   scoreHud();$('feed').innerHTML=t+'<br>'+$('feed').innerHTML.split('<br>').slice(0,2).join('<br>');
@@ -617,7 +617,22 @@ addEventListener('keydown',e=>{K[e.code]=1;if(!P)return;if(e.code=='KeyV')toggle
 addEventListener('keyup',e=>K[e.code]=0);
 addEventListener('contextmenu',e=>e.preventDefault());
 $('victoryAgain').onclick=()=>location.reload();$('victoryMenu').onclick=()=>location.reload();
-function init(){P=mk(0,true);if(!testMode){const total=gameMode==="1v1"?1:7;for(let i=1;i<=total;i++)mk(i,false)}chars.forEach(spawn);if(gameMode==="1v1")chars.forEach(c=>c.wood=999999);$('testctl').classList.toggle('show',testMode);scoreHud();loop()}
+function init(){
+ P=mk(0,true);
+ if(onlineActive){
+  onlineRemote=mk(1,false);onlineRemote.remote=true;
+  onlineRemote.team=onlineMode==='br_duo'?0:1;
+  onlineRemote.mesh.material.color.setHex(0x4f9dff);
+  onlineRemote.wood=999999;
+  const bots=onlineMode==='br_duo'?6:0;
+  for(let i=0;i<bots;i++)mk(i+1,false);
+ }else if(!testMode){
+  const total=gameMode==="1v1"?1:7;for(let i=1;i<=total;i++)mk(i,false)
+ }
+ chars.forEach(spawn);
+ if(gameMode==="1v1"||onlineActive)chars.forEach(c=>c.wood=999999);
+ $('testctl').classList.toggle('show',testMode);scoreHud();loop()
+}
 // camera: ombro direito, com colisao
 const rcC=new THREE.Raycaster();let camAim=0;
 function updCam(dt){if(!freeLook){camYaw=P.yaw;camPitch=P.pitch}const cp=Math.cos(camPitch),fw=new V3(-Math.sin(camYaw)*cp,Math.sin(camPitch),-Math.cos(camYaw)*cp),rt=new V3(Math.cos(camYaw),0,-Math.sin(camYaw));
@@ -653,8 +668,14 @@ function loop(){
   if(T.fire){if(bmode){if(P.bcd<=0){build(P,bp);P.bcd=.2}}else{const w=W[P.w];if(w.auto||!P.fl)fire(P,aim);P.fl=1}}else P.fl=0;
   if(P.ammo[P.w]<=0&&!W[P.w].melee)reload(P);$('msg').textContent=Math.hypot(P.pos.x,P.pos.z)>SR?'FORA DA ZONA SEGURA':''}
  else if(gameMode!=='1v1'){P.respawn-=dt;$('msg').textContent='Reaparecendo '+Math.ceil(P.respawn);if(P.respawn<=0){spawn(P);setB(0);$('msg').textContent=''}}else{$('msg').textContent='ELIMINADO · sem respawn'}
+ if(onlineActive&&onlineRemote&&onlineNetTarget){
+  const n=onlineNetTarget,k=1-Math.exp(-18*dt);
+  onlineRemote.pos.x+=(n.x-onlineRemote.pos.x)*k;onlineRemote.pos.y+=(n.y-onlineRemote.pos.y)*k;onlineRemote.pos.z+=(n.z-onlineRemote.pos.z)*k;
+  let dy=Math.atan2(Math.sin(n.yaw-onlineRemote.yaw),Math.cos(n.yaw-onlineRemote.yaw));onlineRemote.yaw+=dy*k;onlineRemote.pitch+=(n.pitch-onlineRemote.pitch)*k;
+  onlineRemote.hp=n.hp;onlineRemote.alive=n.alive;onlineRemote.g.visible=n.alive;onlineRemote.sh.visible=n.alive;
+ }
  for(const c of chars){c.cd-=dt;if(c.rl>0){c.rl-=dt;if(c.rl<=0){c.ammo[c.rw??c.w]=W[c.rw??c.w].mag;c.rw=null}}
-  if(!c.isP&&c.alive)bot(c,dt);if(gameMode==="1v1")c.wood=999999;
+  if(!c.isP&&!c.remote&&c.alive)bot(c,dt);if(gameMode==="1v1")c.wood=999999;
   c.g.position.copy(c.pos);c.g.rotation.y=c.yaw;if(c.alive){if(c.inv>0){c.inv-=dt;c.mesh.visible=c.inv<=0||Math.floor(now/80)%2==0}anim(c,dt,now);meleeTick(c,dt);c.sh.position.set(c.pos.x,height(c.pos.x,c.pos.z,c.pos.y)+.04,c.pos.z);if(c.tag){c.tag.visible=!!(testMode&&!c.isP);if(c.tag.visible&&c.tagWood!==Math.floor(c.wood||0)){c.tagWood=Math.floor(c.wood||0);const x=c.tagCtx;x.clearRect(0,0,256,96);x.fillStyle='#101827e8';x.beginPath();x.roundRect(12,12,232,72,18);x.fill();x.strokeStyle='#ffffffcc';x.lineWidth=5;x.stroke();x.fillStyle='#ffffff';x.font='bold 40px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('MADEIRA: '+c.tagWood,128,49);c.tagTex.needsUpdate=true}}if(!testMode&&Math.hypot(c.pos.x,c.pos.z)>SR)dmg(c,(9+(R0-SR)/R0*10)*dt,STM)}}
  updCam(dt);const aimFov=T.aim?Math.max(38,CFG.fov*.62):CFG.fov;const nf=cam.fov+(aimFov-cam.fov)*(1-Math.exp(-12*dt));if(Math.abs(nf-cam.fov)>.02){cam.fov=nf;cam.updateProjectionMatrix()}updateCrosshair();storm(dt,now);updFl(dt);collapseTick(dt);
  if(bmode&&P.alive){const q=plan(P,bp);gm.visible=true;gm.material.color.setHex(q.ok&&P.wood>=5?0x66ff99:0xff5566);gm.scale.set(q.w,q.h,q.d);gm.position.set(q.x,q.y,q.z);gm.rotation.set(0,0,0);
@@ -664,6 +685,10 @@ function loop(){
  const sl=document.querySelectorAll('#wb .slot'),pb=document.querySelectorAll('#bb .slot');
  sl.forEach((e,i)=>{e.classList.toggle('on',i==P.w);$('am'+i).textContent=W[i].melee?'∞':P.ammo[i]+'/'+W[i].mag});pb.forEach((e,i)=>e.classList.toggle('on',i==bp));
  $('ammo').textContent=P.inv>0?'PROTEGIDO '+Math.ceil(P.inv):P.rl>0?'RECARREGANDO…':'';$('hpb').style.width=Math.max(0,P.hp)+'%';$('stb').style.width=P.stm+'%';$('stb').style.background=P.lock?'#ff5a5a':'#ffd23f';$('run').classList.toggle('on',!!T.runT);$('woodn').textContent=(gameMode==='1v1'||testMode)?'∞':Math.floor(P.wood);$('res').classList.toggle('bad',gameMode!=='1v1'&&!testMode&&P.wood<5);mm();$('hpn').textContent=Math.max(0,Math.ceil(P.hp));
+ if(onlineActive&&P&&now-onlineLastSync>50){
+  onlineLastSync=now;
+  onlineSend('state',{x:P.pos.x,y:P.pos.y,z:P.pos.z,yaw:P.yaw,pitch:P.pitch,hp:P.hp,alive:!!P.alive,w:P.w});
+ }
  R.render(S,cam)}
 // audio (sintetizado)
 let AC=null,MG,NB,amb;
@@ -798,15 +823,61 @@ new THREE.GLTFLoader().parse(buf.buffer,'',g=>{let m;g.scene.traverse(o=>{if(o.i
 $('go').onclick=()=>{gameMode='normal';SR=105;testMode=false;initA();show('start',0);init()};$('onego').onclick=()=>{gameMode='1v1';SR=34;zt=0;zi=0;zfrom=34;zto=34;zst=0;testMode=false;initA();show('start',0);init()};$('cfg_testgo').onclick=()=>{gameMode='normal';SR=105;zt=0;zi=0;zfrom=105;zto=105;zst=0;testMode=true;initA();show('cfg',0);show('start',0);show('pause',0);init()};
 
 // ---- Multiplayer online: salas por código de 6 dígitos (Cloudflare Durable Objects)
-let ONLINE_API=localStorage.getItem('arena_online_api')||'https://3v3-game.zkdev67.workers.dev';
+let ONLINE_API=localStorage.getItem('arena_online_api')||'https://arena3v3.zkdev67.workers.dev';
 $('onlineApiUrl').value=ONLINE_API;
 let onlineSocket=null,onlineRoomCode='',onlineRole='',onlineMode='br_duo',onlineToken='',onlineReady=false,onlinePlayers=[];
+let onlineActive=false,onlineRemote=null,onlineLastSync=0,onlineNetTarget=null;
 const onlineStatus=(m)=>{const el=$('onlineStatus');if(el)el.textContent=m};
 function onlineSetRoom(data){onlineRoomCode=data.code;onlineRole=data.role;onlineToken=data.token;onlineMode=data.mode||onlineMode;$('onlineRoomCode').textContent=onlineRoomCode;$('onlineMode').value=onlineMode;$('onlineRoom').style.display='flex';$('onlineRoomStatus').textContent='Conectando à sala…';$('onlineReady').textContent='Estou pronto';onlineReady=false;onlineConnect()}
 async function onlineRequest(path,body){if(!ONLINE_API)throw new Error('Configure a URL do Worker Cloudflare no campo de servidor.');const r=await fetch(ONLINE_API.replace(/\/$/,'')+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body||{})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Falha na solicitação ('+r.status+')');return j}
 async function onlineCreate(){try{onlineStatus('Criando sala…');const j=await onlineRequest('/api/rooms',{mode:$('onlineMode').value||'br_duo'});onlineSetRoom({...j,role:'host'});onlineStatus('Sala criada. Envie o código ao seu amigo. O lobby está conectado; a sincronização da partida ainda está em desenvolvimento.')}catch(e){onlineStatus(e.message)}}
 async function onlineJoin(){const code=$('onlineCode').value.replace(/\D/g,'').slice(0,6);if(code.length!==6){onlineStatus('Digite os 6 números do código.');return}try{onlineStatus('Entrando na sala…');const j=await onlineRequest('/api/rooms/'+code+'/join',{});onlineSetRoom({...j,role:'guest'});onlineStatus('Entrou na sala '+code+'.')}catch(e){onlineStatus(e.message)}}
-function onlineConnect(){if(onlineSocket){try{onlineSocket.close()}catch(e){}}const u=new URL(ONLINE_API);u.protocol=u.protocol==='https:'?'wss:':'ws:';u.pathname=u.pathname.replace(/\/$/,'')+'/ws/'+onlineRoomCode;u.searchParams.set('token',onlineToken);onlineSocket=new WebSocket(u.toString());onlineSocket.onopen=()=>{onlineStatus('Conectado à sala '+onlineRoomCode);onlineSocket.send(JSON.stringify({type:'hello',role:onlineRole}))};onlineSocket.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}if(m.type==='room_state'){onlinePlayers=m.players||[];$('onlineRoomStatus').textContent='Jogadores conectados: '+onlinePlayers.length+'/2'+(onlinePlayers.length===2?' · sala completa':' · aguardando amigo');$('onlineStart').disabled=!(onlineRole==='host'&&onlinePlayers.length===2&&onlinePlayers.every(p=>p.ready));if(m.mode&&onlineRole!=='host')$('onlineMode').value=m.mode}if(m.type==='error')onlineStatus(m.message||'Erro na sala.');if(m.type==='game_start'){onlineMode=m.mode;onlineStatus('Partida autorizada. A integração de simulação online ainda precisa ser ativada nesta versão do jogo.')}};onlineSocket.onclose=()=>{if(onlineRoomCode)onlineStatus('Conexão encerrada.');};onlineSocket.onerror=()=>onlineStatus('Não foi possível conectar ao servidor. Confira a URL e o deploy.')}
+
+function onlineSend(type,data){
+ if(!onlineActive||!onlineSocket||onlineSocket.readyState!==1)return;
+ try{onlineSocket.send(JSON.stringify({type,data:data||null}))}catch(e){}
+}
+function onlineStartMatch(){
+ if(onlineActive)return;
+ onlineActive=true;onlineMode=onlineMode||'1v1';
+ gameMode=onlineMode==='1v1'?'1v1':'normal';
+ SR=gameMode==='1v1'?34:105;zt=0;zi=0;zfrom=SR;zto=SR;zst=0;
+ over=0;kills.fill(0);onlineRemote=null;onlineNetTarget=null;
+ show('onlineLobby',0);show('start',0);show('pause',0);
+ initA();init();
+ onlineStatus('Partida online iniciada. Sincronizando jogadores…');
+}
+function onlineReceiveState(d){
+ if(!onlineRemote||!d)return;
+ if(![d.x,d.y,d.z,d.yaw,d.pitch].every(Number.isFinite))return;
+ onlineNetTarget={x:d.x,y:d.y,z:d.z,yaw:d.yaw,pitch:d.pitch,hp:Number(d.hp)||0,alive:!!d.alive,w:Number.isInteger(d.w)?d.w:0};
+ onlineRemote.hp=onlineNetTarget.hp;onlineRemote.alive=onlineNetTarget.alive;
+ onlineRemote.g.visible=onlineRemote.alive;onlineRemote.sh.visible=onlineRemote.alive;
+ onlineRemote.w=onlineNetTarget.w;
+}
+function onlineReceiveEvent(d){
+ if(!d||!onlineActive)return;
+ if(d.kind==='damage'&&P&&P.alive&&Number.isFinite(d.amount)){
+  dmg(P,Math.max(0,Math.min(200,d.amount)),onlineRemote||{team:1,isP:false,remote:true,alive:1},false);
+ }else if(d.kind==='build'&&onlineRemote&&Number.isInteger(d.p)){
+  onlineRemote.pos.set(Number(d.x)||0,Number(d.y)||0,Number(d.z)||0);
+  onlineRemote.yaw=Number(d.yaw)||0;onlineRemote.dir=Number(d.dir)||0;onlineRemote.wood=999999;
+  build(onlineRemote,Math.max(0,Math.min(2,d.p)));
+ }else if(d.kind==='destroy'&&typeof d.key==='string'){
+  const target=bpcs.find(o=>o&&o.key===d.key);if(target)destroy(target);
+ }else if(d.kind==='fire'&&onlineRemote){
+  onlineRemote.w=Math.max(0,Math.min(2,d.w|0));
+  onlineRemote.pa^=1;onlineRemote.pt=.42;onlineRemote.aim=.35;
+  if(onlineRemote.w!==2)muzzleFlash(onlineRemote);
+ }
+}
+function onlineConnect(){if(onlineSocket){try{onlineSocket.close()}catch(e){}}const u=new URL(ONLINE_API);u.protocol=u.protocol==='https:'?'wss:':'ws:';u.pathname=u.pathname.replace(/\/$/,'')+'/ws/'+onlineRoomCode;u.searchParams.set('token',onlineToken);onlineSocket=new WebSocket(u.toString());onlineSocket.onopen=()=>{onlineStatus('Conectado à sala '+onlineRoomCode);onlineSocket.send(JSON.stringify({type:'hello',role:onlineRole}))};onlineSocket.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}
+ if(m.type==='room_state'){onlinePlayers=m.players||[];$('onlineRoomStatus').textContent='Jogadores conectados: '+onlinePlayers.length+'/2'+(onlinePlayers.length===2?' · sala completa':' · aguardando amigo');$('onlineStart').disabled=!(onlineRole==='host'&&onlinePlayers.length===2&&onlinePlayers.every(p=>p.ready));if(m.mode&&onlineRole!=='host')$('onlineMode').value=m.mode}
+ if(m.type==='error')onlineStatus(m.message||'Erro na sala.');
+ if(m.type==='game_start'){onlineMode=m.mode;onlineStartMatch()}
+ if(m.type==='state'&&m.data)onlineReceiveState(m.data);
+ if(m.type==='event'&&m.data)onlineReceiveEvent(m.data);
+};onlineSocket.onclose=()=>{if(onlineRoomCode)onlineStatus('Conexão encerrada.');};onlineSocket.onerror=()=>onlineStatus('Não foi possível conectar ao servidor. Confira a URL e o deploy.')}
 $('onlineOpen').onclick=()=>{show('start',0);show('onlineLobby',1);$('onlineRoom').style.display='none';onlineStatus(ONLINE_API?'Pronto para criar ou entrar em uma sala.':'Servidor não configurado. Publique o Worker e configure a URL.')};
 $('onlineBack').onclick=()=>{if(onlineSocket){onlineSocket.close();onlineSocket=null}onlineRoomCode='';show('onlineLobby',0);show('start',1)};
 $('onlineCreate').onclick=onlineCreate;$('onlineJoin').onclick=onlineJoin;
